@@ -2,7 +2,7 @@
 
 // DPS & FDR tracking screen: summary totals, active plans with progress & installment pay, and matured/closed plans.
 import dynamic from "next/dynamic";
-import { useTranslations } from "next-intl";
+import { useFormatter, useTranslations } from "next-intl";
 import { useState } from "react";
 import { PageHeader } from "@/components/common/PageHeader";
 import { LoadError, LoadingRows } from "@/components/common/ScreenState";
@@ -17,9 +17,11 @@ import { toBanglaDigits } from "@/lib/money";
 
 const DepositSheet = dynamic(() => import("@/components/savings/DepositSheet").then((m) => m.DepositSheet), { ssr: false });
 const PayInstallmentDialog = dynamic(() => import("@/components/savings/PayInstallmentDialog").then((m) => m.PayInstallmentDialog), { ssr: false });
+const CloseDepositDialog = dynamic(() => import("@/components/savings/CloseDepositDialog").then((m) => m.CloseDepositDialog), { ssr: false });
 
 export default function SavingsPage() {
   const t = useTranslations();
+  const format = useFormatter();
   const { ready, banglaDigits } = useLocale();
   const { formatMoney } = useMoney();
   const state = useEntries(ready ? t("entries.cashWallet") : null);
@@ -28,6 +30,8 @@ export default function SavingsPage() {
   const [editing, setEditing] = useState<Deposit | null>(null);
   const [paying, setPaying] = useState<Deposit | null>(null);
   const [payUsed, setPayUsed] = useState(false);
+  const [closing, setClosing] = useState<Deposit | null>(null);
+  const [closeUsed, setCloseUsed] = useState(false);
 
   const num = (v: string | number) => (banglaDigits ? toBanglaDigits(String(v)) : String(v));
   const edit = (d: Deposit | null) => {
@@ -38,6 +42,10 @@ export default function SavingsPage() {
   const openPay = (d: Deposit) => {
     setPaying(d);
     setPayUsed(true);
+  };
+  const openClose = (d: Deposit) => {
+    setClosing(d);
+    setCloseUsed(true);
   };
 
   if (state.status !== "ready") {
@@ -74,7 +82,19 @@ export default function SavingsPage() {
               </span>
             </span>
             <span className="block truncate text-xs text-muted-foreground">
-              {[d.institution, rateLabel, d.maturity_date ? t("savings.maturesOn", { date: num(d.maturity_date) }) : null]
+              {[
+                d.institution,
+                rateLabel,
+                d.maturity_date
+                  ? t("savings.maturesOn", {
+                      date: format.dateTime(new Date(`${d.maturity_date}T12:00:00+06:00`), {
+                        day: "numeric",
+                        month: "short",
+                        year: "numeric",
+                      }),
+                    })
+                  : null,
+              ]
                 .filter(Boolean)
                 .join(" · ")}
             </span>
@@ -143,8 +163,9 @@ export default function SavingsPage() {
         </section>
       )}
 
-      {used && <DepositSheet open={open} onOpenChange={setOpen} editing={editing} data={state} />}
+      {used && <DepositSheet open={open} onOpenChange={setOpen} editing={editing} data={state} onRequestClose={openClose} />}
       {payUsed && <PayInstallmentDialog open={paying !== null} onOpenChange={(v) => !v && setPaying(null)} deposit={paying} data={state} />}
+      {closeUsed && <CloseDepositDialog open={closing !== null} onOpenChange={(v) => !v && setClosing(null)} deposit={closing} data={state} />}
     </main>
   );
 }

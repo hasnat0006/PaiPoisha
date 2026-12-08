@@ -3,7 +3,7 @@ import { db } from "@/db/db";
 import { ensureSeeded } from "@/db/seed";
 import type { EntriesData } from "@/features/entries/useEntries";
 import { walletBalances } from "@/lib/balances";
-import { deleteDeposit, payDpsInstallment, saveDeposit } from "./depositActions";
+import { closeDepositToWallet, deleteDeposit, payDpsInstallment, processDueDpsInstallments, saveDeposit } from "./depositActions";
 
 async function loadData(): Promise<EntriesData> {
   const [entries, wallets, categories, budgets, deposits] = await Promise.all([
@@ -32,7 +32,7 @@ beforeEach(async () => {
 });
 
 describe("depositActions", () => {
-  it("saves an FDR and optionally deducts from the source wallet", async () => {
+  it("saves an FDR, deducts from wallet, and closes/transfers back to wallet", async () => {
     const data = await loadData();
     const cash = data.activeWallets[0];
     await db.wallets.update(cash.id, { opening_balance_paisa: 5_000_000 }); // ৳50,000
@@ -50,6 +50,8 @@ describe("depositActions", () => {
         maturity_date: "2027-11-01",
         deposit_day: null,
         installments_paid: 0,
+        auto_deduct: false,
+        last_deducted_month: null,
         maturity_amount_paisa: null,
         status: "active",
         wallet_id: cash.id,
@@ -61,13 +63,28 @@ describe("depositActions", () => {
       { deductFromWallet: true },
     );
 
+    const mid = await loadData();
+    expect(mid.deposits).toHaveLength(1);
+    expect(walletBalances(mid.wallets, mid.entries).get(cash.id)).toBe(3_000_000); // ৳30,000 left
+    const fdrExpCat = mid.categories.find((c) => c.key === "fdr");
+    expect(fdrExpCat).toBeDefined();
+    expect(mid.entries[0].category_id).toBe(fdrExpCat!.id);
+
+    await closeDepositToWallet(mid.deposits![0], mid, {
+      walletId: cash.id,
+      receivedPaisa: 2_100_000, // ৳21,000 returned
+      status: "closed",
+    });
+
     const after = await loadData();
-    expect(after.deposits).toHaveLength(1);
-    expect(after.entries).toHaveLength(1);
-    expect(walletBalances(after.wallets, after.entries).get(cash.id)).toBe(3_000_000); // ৳30,000 left
+    expect(after.deposits![0].status).toBe("closed");
+    expect(walletBalances(after.wallets, after.entries).get(cash.id)).toBe(5_100_000);
+    const fdrIncCat = after.categories.find((c) => c.key === "fdr_return");
+    expect(fdrIncCat).toBeDefined();
+    expect(after.entries.find((e) => e.type === "income")?.category_id).toBe(fdrIncCat!.id);
   });
 
-  it("pays a DPS installment and deducts from wallet when requested", async () => {
+  it("pays a DPS installment and auto-deducts on deposit_day idempotently", async () => {
     const data = await loadData();
     const cash = data.activeWallets[0];
     await db.wallets.update(cash.id, { opening_balance_paisa: 1_000_000 }); // ৳10,000
@@ -76,7 +93,7 @@ describe("depositActions", () => {
       {
         kind: "dps",
         name: "Monthly DPS",
-        institution: "bKash",
+        institution: "BRAC Bank",
         principal_paisa: 0,
         installment_paisa: 200_000, // ৳2,000
         interest_bps: 800,
@@ -85,23 +102,39 @@ describe("depositActions", () => {
         maturity_date: "2028-11-01",
         deposit_day: 10,
         installments_paid: 0,
+        auto_deduct: true,
+        last_deducted_month: null,
         maturity_amount_paisa: null,
         status: "active",
         wallet_id: cash.id,
-        color: "#e2136e",
+        color: "#0284c7",
         icon: "landmark",
         note: "",
       },
       data,
     );
 
+    // Before deposit_day (day 9): should not auto-deduct
+    expect(await processDueDpsInstallments(new Date("2026-11-09T12:00:00+06:00"))).toBe(0);
+
+    // On deposit_day (day 10): auto-deducts once, idempotent on second call
+    expect(await processDueDpsInstallments(new Date("2026-11-10T12:00:00+06:00"))).toBe(1);
+    expect(await processDueDpsInstallments(new Date("2026-11-12T12:00:00+06:00"))).toBe(0);
+
     const mid = await loadData();
     const dps = mid.deposits![0];
-    await payDpsInstallment(dps, mid, { walletId: cash.id, deductFromWallet: true });
+    expect(dps.installments_paid).toBe(1);
+    expect(dps.last_deducted_month).toBe("2026-11");
+    expect(walletBalances(mid.wallets, mid.entries).get(cash.id)).toBe(800_000);
+    const dpsCat = mid.categories.find((c) => c.key === "dps");
+    expect(dpsCat).toBeDefined();
+    expect(mid.entries[0].category_id).toBe(dpsCat!.id);
 
+    // Manual installment payment
+    await payDpsInstallment(dps, mid, { walletId: cash.id, deductFromWallet: true });
     const after = await loadData();
-    expect(after.deposits![0].installments_paid).toBe(1);
-    expect(walletBalances(after.wallets, after.entries).get(cash.id)).toBe(800_000); // ৳8,000 left
+    expect(after.deposits![0].installments_paid).toBe(2);
+    expect(walletBalances(after.wallets, after.entries).get(cash.id)).toBe(600_000);
 
     await deleteDeposit(dps.id);
     expect((await loadData()).deposits).toHaveLength(0);

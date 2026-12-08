@@ -40,6 +40,8 @@ export const COLUMNS: Record<SyncedTable, readonly string[]> = {
     "maturity_date",
     "deposit_day",
     "installments_paid",
+    "auto_deduct",
+    "last_deducted_month",
     "maturity_amount_paisa",
     "status",
     "wallet_id",

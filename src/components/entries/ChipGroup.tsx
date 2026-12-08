@@ -12,7 +12,7 @@ interface Props {
 
 export function ChipGroup({ label, options, value, onChange, invalid, children }: Props) {
   return (
-    <div role="group" aria-label={label} className="flex items-center gap-2 overflow-x-auto pb-1">
+    <div role="group" aria-label={label} className="flex shrink-0 items-center gap-2 overflow-x-auto pb-1">
       <span className="shrink-0 text-sm text-muted-foreground">{label}</span>
       {options.map((o) => (
         <button

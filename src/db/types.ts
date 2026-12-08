@@ -101,6 +101,8 @@ export interface Deposit extends SyncFields {
   maturity_date: string; // ISO date-time or YYYY-MM-DD
   deposit_day: number | null; // 1–28 for DPS, null for FDR
   installments_paid: number; // integer >= 0 for DPS, 0 for FDR
+  auto_deduct: boolean; // auto-deduct monthly installment on deposit_day
+  last_deducted_month: string | null; // "YYYY-MM" of last auto-deduction
   maturity_amount_paisa: Paisa | null; // optional bank-quoted maturity override
   status: DepositStatus;
   wallet_id: string | null; // optional default source wallet

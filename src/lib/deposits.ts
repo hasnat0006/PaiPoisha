@@ -3,7 +3,7 @@
  * All money values are integer paisa; interest rates are integer basis points (850 = 8.50%).
  */
 import type { Deposit } from "@/db/types";
-import type { Paisa } from "./money";
+import { toAsciiDigits, type Paisa } from "./money";
 
 type DepositCalc = Pick<
   Deposit,
@@ -38,9 +38,9 @@ export function estimateMaturityPaisa(
   return principal + profit;
 }
 
-/** Parse a percentage string like "8.5" or "8.50" into basis points (850). Returns null if invalid. */
+/** Parse a percentage string like "8.5" or "৮.৫" into basis points (850). Returns null if invalid. */
 export function parseBps(raw: string): number | null {
-  const s = raw.trim();
+  const s = toAsciiDigits(raw).trim();
   if (!s) return 0;
   if (!/^\d{1,3}(\.\d{1,2})?$/.test(s)) return null;
   const [whole, frac = ""] = s.split(".");

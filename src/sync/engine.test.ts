@@ -245,6 +245,8 @@ describe("COLUMNS", () => {
       maturity_date: 0,
       deposit_day: 0,
       installments_paid: 0,
+      auto_deduct: 0,
+      last_deducted_month: 0,
       maturity_amount_paisa: 0,
       status: 0,
       wallet_id: 0,

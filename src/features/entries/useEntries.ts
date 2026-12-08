@@ -8,6 +8,7 @@ import { db } from "@/db/db";
 import { insertRow, softDelete, updateRow } from "@/db/repo";
 import { ensureSeeded } from "@/db/seed";
 import type { Budget, Category, Deposit, Settings, Transaction, Wallet } from "@/db/types";
+import { processDueDpsInstallments } from "@/features/deposits/depositActions";
 import type { EntryFields } from "@/lib/entries";
 import { DEFAULT_START_DAY } from "@/lib/period";
 import { syncConfigured } from "@/sync/status";
@@ -35,6 +36,7 @@ export function useEntries(cashName: string | null): State & { retry: () => void
     ensureSeeded(cashName).then(
       () => {
         setSeedFailed(false);
+        void processDueDpsInstallments().catch(() => {});
         // Dev server only, and only without login (no keys): dummy data. A production build drops this code.
         if (process.env.NODE_ENV === "development" && !syncConfigured())
           void import("@/features/demo/demoData").then((m) => m.autoAddDemoData()).catch(() => {});
