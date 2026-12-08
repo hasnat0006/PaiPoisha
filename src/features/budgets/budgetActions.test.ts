@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { db } from "@/db/db";
 import { activeBudgets } from "@/lib/budgets";
 import { setMonthStartDay } from "../settings/settingsActions";
-import { removeBudget, setBudget } from "./budgetActions";
+import { removeBudget, saveBudget, setBudget } from "./budgetActions";
 
 const shown = async (month: string) =>
   activeBudgets(await db.budgets.toArray(), month)
@@ -36,6 +36,18 @@ describe("budget writes", () => {
 
   it("rejects a zero or over-max limit", async () => {
     await expect(setBudget("2026-09", "food", 0)).rejects.toThrow();
+  });
+
+  it("saves and carries forward a multi-category budget", async () => {
+    await saveBudget({ month: "2026-09", limit: 1500000, categoryIds: ["food", "bus", "shop"], name: "Monthly Expenses" });
+    const carried = activeBudgets(await db.budgets.toArray(), "2026-11");
+    expect(carried).toHaveLength(1);
+    expect(carried[0]).toMatchObject({
+      category_id: null,
+      category_ids: ["food", "bus", "shop"],
+      name: "Monthly Expenses",
+      limit_paisa: 1500000,
+    });
   });
 });
 

@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { Budget, Category, Transaction } from "@/db/types";
+import { periodFromKey } from "@/lib/period";
 import type { EntriesData } from "../entries/useEntries";
-import { budgetAlert } from "./budgetRows";
+import { budgetAlert, budgetEntries, budgetRows } from "./budgetRows";
 
 const now = new Date("2026-11-20T12:00:00+06:00");
 const cat = (id: string, key: string | null = null) => ({ id, key, type: "expense" }) as Category;
@@ -9,8 +10,8 @@ const data = (budgets: Partial<Budget>[], entries: Partial<Transaction>[] = []):
   entries: entries as Transaction[],
   wallets: [],
   activeWallets: [],
-  categories: [cat("food"), cat("bus"), cat("fees", "fees"), cat("adj", "adjustment")],
-  budgets: budgets.map((b) => ({ month: "2026-11", deleted_at: null, ...b }) as Budget),
+  categories: [cat("food"), cat("bus"), cat("shop"), cat("fees", "fees"), cat("adj", "adjustment")],
+  budgets: budgets.map((b) => ({ month: "2026-11", category_ids: null, name: null, group_id: null, deleted_at: null, ...b }) as Budget),
   settings: null,
   startDay: 1,
 });
@@ -41,5 +42,27 @@ describe("budgetAlert", () => {
   it("replaces the edited entry instead of counting it twice", () => {
     const d = data([{ category_id: "food", limit_paisa: 100000 }], [entry({ id: "a", amount_paisa: 80000 })]);
     expect(budgetAlert(d, entry({ amount_paisa: 10000 }), "a", now)).toBeNull(); // edited down to ৳100
+  });
+
+  it("sums multiple categories, builds a category breakdown, and alerts for any included category", () => {
+    const d = data(
+      [{ id: "b1", category_id: null, category_ids: ["food", "bus"], name: "Monthly", group_id: "g1", limit_paisa: 100000 }],
+      [
+        entry({ id: "t1", category_id: "food", amount_paisa: 50000 }),
+        entry({ id: "t2", category_id: "bus", amount_paisa: 20000 }),
+        entry({ id: "t3", category_id: "shop", amount_paisa: 90000 }),
+      ],
+    );
+    const period = periodFromKey("2026-11", 1);
+    const rows = budgetRows(d, period, now);
+    expect(rows).toHaveLength(1);
+    expect(rows[0].spent).toBe(70000);
+    expect(rows[0].breakdown).toEqual([
+      { categoryId: "food", spent: 50000 },
+      { categoryId: "bus", spent: 20000 },
+    ]);
+    expect(budgetEntries(d, rows[0], period).map((x) => x.id)).toEqual(["t1", "t2"]);
+    expect(budgetAlert(d, entry({ category_id: "bus", amount_paisa: 10000 }), undefined, now)?.progress.status).toBe("near");
+    expect(budgetAlert(d, entry({ category_id: "shop", amount_paisa: 10000 }), undefined, now)).toBeNull();
   });
 });

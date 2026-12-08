@@ -7,7 +7,7 @@
  * `data-model` skill.
  */
 import Dexie, { type EntityTable } from "dexie";
-import type { Budget, Category, Settings, Transaction, Wallet } from "./types";
+import type { Budget, Category, Deposit, Settings, Transaction, Wallet } from "./types";
 
 export class MoneyDB extends Dexie {
   settings!: EntityTable<Settings, "id">;
@@ -15,6 +15,7 @@ export class MoneyDB extends Dexie {
   categories!: EntityTable<Category, "id">;
   transactions!: EntityTable<Transaction, "id">;
   budgets!: EntityTable<Budget, "id">;
+  deposits!: EntityTable<Deposit, "id">;
   meta!: EntityTable<{ key: string; value: string }, "key">;
 
   constructor(name = "money-management") {
@@ -29,6 +30,27 @@ export class MoneyDB extends Dexie {
       budgets: "id, [month+category_id], _dirty, updated_at",
       meta: "key", // e.g. last_pull_at
     });
+    this.version(2)
+      .stores({
+        settings: "id, _dirty",
+        wallets: "id, sort_order, archived, _dirty, updated_at",
+        categories: "id, key, type, sort_order, _dirty, updated_at",
+        transactions:
+          "id, occurred_at, wallet_id, to_wallet_id, category_id, type, [wallet_id+occurred_at], _dirty, updated_at",
+        budgets: "id, [month+category_id], group_id, _dirty, updated_at",
+        deposits: "id, kind, status, start_date, _dirty, updated_at",
+        meta: "key",
+      })
+      .upgrade((tx) =>
+        tx
+          .table<Budget>("budgets")
+          .toCollection()
+          .modify((b) => {
+            b.category_ids ??= null;
+            b.name ??= null;
+            b.group_id ??= null;
+          }),
+      );
   }
 }
 

@@ -26,7 +26,27 @@ export const COLUMNS: Record<SyncedTable, readonly string[]> = {
   wallets: [...SYNC, "name", "kind", "provider", "opening_balance_paisa", "color", "icon", "archived", "sort_order"],
   categories: [...SYNC, "key", "name_en", "name_bn", "type", "icon", "color", "is_default", "is_system", "hidden", "sort_order"],
   transactions: [...SYNC, "type", "amount_paisa", "wallet_id", "to_wallet_id", "category_id", "fee_paisa", "note", "occurred_at"],
-  budgets: [...SYNC, "category_id", "month", "limit_paisa"],
+  budgets: [...SYNC, "category_id", "category_ids", "name", "group_id", "month", "limit_paisa"],
+  deposits: [
+    ...SYNC,
+    "kind",
+    "name",
+    "institution",
+    "principal_paisa",
+    "installment_paisa",
+    "interest_bps",
+    "tenure_months",
+    "start_date",
+    "maturity_date",
+    "deposit_day",
+    "installments_paid",
+    "maturity_amount_paisa",
+    "status",
+    "wallet_id",
+    "color",
+    "icon",
+    "note",
+  ],
 };
 const forServer = (t: SyncedTable, r: Row, uid: string) =>
   Object.fromEntries(COLUMNS[t].map((c) => [c, c === "user_id" ? uid : (r[c] ?? null)])); // every row the same keys
@@ -85,7 +105,7 @@ export async function pull(remote: Remote): Promise<void> {
  */
 export async function mergeAccount(remote: Remote): Promise<MergeResult> {
   await pull(remote);
-  return db.transaction("rw", [db.wallets, db.categories, db.transactions, db.budgets, db.settings], async () => {
+  return db.transaction("rw", [db.wallets, db.categories, db.transactions, db.budgets, db.deposits, db.settings], async () => {
     const local = <T extends SyncFields>(rows: T[]) => rows.filter((r) => r.user_id === null);
     const cloud = <T extends SyncFields>(rows: T[]) => rows.filter((r) => r.user_id !== null && !r.deleted_at);
 
@@ -95,7 +115,12 @@ export async function mergeAccount(remote: Remote): Promise<MergeResult> {
       const twin: Category | undefined = c.key ? cloudByKey.get(c.key) : undefined;
       if (!twin) continue;
       await db.transactions.where("category_id").equals(c.id).modify({ category_id: twin.id });
-      await db.budgets.filter((b) => b.category_id === c.id).modify({ category_id: twin.id });
+      await db.budgets
+        .filter((b) => b.category_id === c.id || (b.category_ids?.includes(c.id) ?? false))
+        .modify((b) => {
+          if (b.category_id === c.id) b.category_id = twin.id;
+          if (b.category_ids) b.category_ids = b.category_ids.map((id) => (id === c.id ? twin.id : id));
+        });
       await db.categories.delete(c.id);
     }
 

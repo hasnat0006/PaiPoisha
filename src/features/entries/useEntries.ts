@@ -7,7 +7,7 @@ import { useEffect, useState } from "react";
 import { db } from "@/db/db";
 import { insertRow, softDelete, updateRow } from "@/db/repo";
 import { ensureSeeded } from "@/db/seed";
-import type { Budget, Category, Settings, Transaction, Wallet } from "@/db/types";
+import type { Budget, Category, Deposit, Settings, Transaction, Wallet } from "@/db/types";
 import type { EntryFields } from "@/lib/entries";
 import { DEFAULT_START_DAY } from "@/lib/period";
 import { syncConfigured } from "@/sync/status";
@@ -18,6 +18,7 @@ export interface EntriesData {
   activeWallets: Wallet[]; // for pickers, in the user's order
   categories: Category[];
   budgets: Budget[];
+  deposits?: Deposit[];
   settings: Settings | null; // null until the user changes a setting
   startDay: number; // month start day, 1–28
 }
@@ -44,13 +45,14 @@ export function useEntries(cashName: string | null): State & { retry: () => void
 
   const data = useLiveQuery(async (): Promise<State> => {
     try {
-      const [txs, wallets, categories, budgets, settings] = await Promise.all([
+      const [txs, wallets, categories, budgets, deposits, settings] = await Promise.all([
         db.transactions
           .toArray() // newest first; past-day entries all share noon, so the later-added one goes first
           .then((rows) => rows.sort((a, b) => b.occurred_at.localeCompare(a.occurred_at) || b.created_at.localeCompare(a.created_at))),
         db.wallets.orderBy("sort_order").toArray(),
         db.categories.orderBy("sort_order").toArray(),
         db.budgets.toArray(),
+        db.deposits.toArray(),
         db.settings.toArray(),
       ]);
       const live = <T extends { deleted_at: string | null }>(rows: T[]) => rows.filter((r) => !r.deleted_at);
@@ -65,6 +67,7 @@ export function useEntries(cashName: string | null): State & { retry: () => void
         activeWallets: liveWallets.filter((w) => !w.archived),
         categories: live(categories),
         budgets: live(budgets),
+        deposits: live(deposits),
         settings: setting,
         startDay: setting?.month_start_day ?? DEFAULT_START_DAY,
       };

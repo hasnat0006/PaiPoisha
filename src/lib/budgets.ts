@@ -6,17 +6,35 @@
 import type { Budget } from "@/db/types";
 import type { Paisa } from "./money";
 
-type B = Pick<Budget, "category_id" | "month" | "limit_paisa" | "deleted_at" | "updated_at">;
+type B = Pick<Budget, "category_id" | "month" | "limit_paisa" | "deleted_at" | "updated_at"> & {
+  category_ids?: string[] | null;
+  group_id?: string | null;
+};
+
+/** Category IDs covered by a budget, or null for the Overall budget. */
+export function budgetCategoryIds(b: Pick<B, "category_id" | "category_ids">): string[] | null {
+  if (b.category_ids && b.category_ids.length > 0) return b.category_ids;
+  if (b.category_id !== null) return [b.category_id];
+  return null;
+}
+
+/** Stable identity key across months and devices for deduplication. */
+export function budgetKey(b: Pick<B, "category_id" | "category_ids" | "group_id">): string {
+  if (b.group_id) return b.group_id;
+  if (b.category_ids && b.category_ids.length > 0) return b.category_ids.join(",");
+  return b.category_id ?? "overall";
+}
 
 /** The budgets that apply to `monthKey`, and the month they come from (null if none). */
 export function budgetsFor<T extends B>(budgets: T[], monthKey: string): { rows: T[]; fromMonth: string | null } {
   const live = budgets.filter((b) => !b.deleted_at && b.month <= monthKey);
   const fromMonth = live.reduce<string | null>((m, b) => (m === null || b.month > m ? b.month : m), null);
-  // Two phones can each copy a month forward before syncing: keep one row per category, the newest.
-  const newest = new Map<string | null, T>();
+  // Two phones can each copy a month forward before syncing: keep one row per budget group/category, the newest.
+  const newest = new Map<string, T>();
   for (const b of live) {
-    const kept = newest.get(b.category_id);
-    if (b.month === fromMonth && (!kept || b.updated_at > kept.updated_at)) newest.set(b.category_id, b);
+    const key = budgetKey(b);
+    const kept = newest.get(key);
+    if (b.month === fromMonth && (!kept || b.updated_at > kept.updated_at)) newest.set(key, b);
   }
   return { rows: [...newest.values()], fromMonth };
 }

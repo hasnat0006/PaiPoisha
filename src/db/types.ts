@@ -78,11 +78,37 @@ export interface Transaction extends SyncFields {
 }
 
 export interface Budget extends SyncFields {
-  category_id: string | null; // null = overall monthly budget
+  category_id: string | null; // null = overall monthly budget (or multi-category when category_ids is set)
+  category_ids: string[] | null; // non-empty for multi-category budgets; null for legacy single/overall
+  name: string | null; // custom name (up to 30 chars)
+  group_id: string | null; // stable across months for copy-forward & deduplication
   month: string; // "YYYY-MM" (the period's start month)
   limit_paisa: Paisa;
 }
 
+export type DepositKind = "dps" | "fdr";
+export type DepositStatus = "active" | "matured" | "closed";
+
+export interface Deposit extends SyncFields {
+  kind: DepositKind;
+  name: string; // up to 30 chars
+  institution: string; // bank or MFS name, up to 30 chars
+  principal_paisa: Paisa; // lump sum for FDR; 0 for DPS
+  installment_paisa: Paisa; // monthly installment for DPS; 0 for FDR
+  interest_bps: number; // annual rate in basis points (e.g. 850 = 8.50%)
+  tenure_months: number; // 1–600
+  start_date: string; // ISO date-time or YYYY-MM-DD
+  maturity_date: string; // ISO date-time or YYYY-MM-DD
+  deposit_day: number | null; // 1–28 for DPS, null for FDR
+  installments_paid: number; // integer >= 0 for DPS, 0 for FDR
+  maturity_amount_paisa: Paisa | null; // optional bank-quoted maturity override
+  status: DepositStatus;
+  wallet_id: string | null; // optional default source wallet
+  color: string;
+  icon: string;
+  note: string; // up to 100 chars
+}
+
 /** Tables that sync with Supabase, in push order (parents before children). */
-export const SYNCED_TABLES = ["settings", "wallets", "categories", "transactions", "budgets"] as const;
+export const SYNCED_TABLES = ["settings", "wallets", "categories", "transactions", "budgets", "deposits"] as const;
 export type SyncedTable = (typeof SYNCED_TABLES)[number];

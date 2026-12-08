@@ -13,12 +13,14 @@ import { BudgetBar } from "@/components/budgets/BudgetBar";
 import { SpendingCard } from "@/components/home/SpendingCard";
 import { SyncIcon } from "@/components/sync/SyncIcon";
 import { useOpenEntry } from "@/components/shell/AppShell";
-import { Plus } from "lucide-react";
+import { ChevronRight, Landmark, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { budgetRows } from "@/features/budgets/budgetRows";
 import { useEntries } from "@/features/entries/useEntries";
 import { useLocale, useMoney } from "@/i18n/provider";
 import { totalBalance, walletBalances } from "@/lib/balances";
+import { depositTotalPaid } from "@/lib/deposits";
+import { toBanglaDigits } from "@/lib/money";
 import { getPeriod, inPeriod, periodFromKey } from "@/lib/period";
 import { periodTotals, totalsCtx } from "@/lib/totals";
 
@@ -50,6 +52,8 @@ export default function HomePage() {
   const total = totalBalance(state.activeWallets, balances);
   const noEntries = state.entries.length === 0; // wallets and balances still show (user, 2026-11-16)
   const alerts = budgetRows(state, period).filter((r) => r.progress.status !== "ok");
+  const activeDeposits = (state.deposits ?? []).filter((d) => d.status === "active");
+  const depositsTotal = activeDeposits.reduce((s, d) => s + depositTotalPaid(d), 0);
   const values = [formatMoney(income), formatMoney(spent), formatMoney(net, { signed: true })];
   // Bigger numbers (user, 2026-11-09): as large as the narrowest card allows, up to 20 px, one size for all three so
   // they match. Sized from the longest value, so "+৳1,23,456" shrinks instead of overflowing. Measured width per
@@ -122,6 +126,22 @@ export default function HomePage() {
       )}
 
       {!noEntries && <SpendingCard data={state} inPeriod={periodEntries} period={period} />}
+
+      {activeDeposits.length > 0 && (
+        <Link href="/savings/" className="flex min-h-14 items-center gap-3 rounded-xl border p-3">
+          <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-sky-500/10 text-sky-600 dark:text-sky-400">
+            <Landmark className="size-5" aria-hidden />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-sm font-medium">{t("savings.title")}</span>
+            <span className="block text-xs text-muted-foreground">
+              {t("savings.activeCount", { count: banglaDigits ? toBanglaDigits(String(activeDeposits.length)) : activeDeposits.length })}
+            </span>
+          </span>
+          <span className="whitespace-nowrap text-base font-semibold tabular-nums">{formatMoney(depositsTotal)}</span>
+          <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+        </Link>
+      )}
 
       {alerts.length > 0 && (
         <section className="rounded-xl border px-3 pt-2">

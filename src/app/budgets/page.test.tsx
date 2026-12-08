@@ -41,7 +41,8 @@ describe("budgets", () => {
 
     // set: Groceries ৳1,000
     fireEvent.click(screen.getByRole("button", { name: "Add budget" }));
-    fireEvent.change(await screen.findByLabelText("Category"), { target: { value: ids.groceries } });
+    fireEvent.click(await screen.findByRole("button", { name: "Selected categories" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Groceries" }));
     fireEvent.change(screen.getByLabelText("Monthly limit"), { target: { value: "1000" } });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await screen.findByText("৳1,000 left");
@@ -60,9 +61,46 @@ describe("budgets", () => {
   });
 
   it("carries last month's budget into this month", async () => {
-    await insertRow("budgets", { category_id: null, month: "2026-10", limit_paisa: 500000 }); // overall ৳5,000 in October
+    await insertRow("budgets", { category_id: null, category_ids: null, name: null, group_id: null, month: "2026-10", limit_paisa: 500000 }); // overall ৳5,000 in October
     render(<I18nProvider><AppShell><BudgetsPage /></AppShell></I18nProvider>);
     await screen.findByText("Overall");
     await waitFor(() => expect(screen.getByText("৳5,000 left")).toBeTruthy());
+  });
+
+  it("tracks a multi-category budget and shows where it was spent", async () => {
+    const transportId = (await db.categories.toArray()).find((c) => c.key === "transport")!.id;
+    await act(() => spend(60000, "2026-11-12T10:00:00+06:00")); // Groceries ৳600
+    await act(() =>
+      insertRow<Transaction>("transactions", {
+        type: "expense",
+        amount_paisa: 25000,
+        wallet_id: ids.cash,
+        to_wallet_id: null,
+        category_id: transportId,
+        fee_paisa: 0,
+        note: "Rickshaw",
+        occurred_at: "2026-11-15T10:00:00+06:00",
+      }),
+    ); // Transport ৳250
+
+    render(<I18nProvider><AppShell><BudgetsPage /></AppShell><Toaster /></I18nProvider>);
+    await screen.findByText("No budgets for this month yet");
+
+    fireEvent.click(screen.getByRole("button", { name: "Add budget" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Selected categories" }));
+    fireEvent.click(screen.getByRole("button", { name: "Groceries" }));
+    fireEvent.click(screen.getByRole("button", { name: "Transport" }));
+    fireEvent.change(screen.getByLabelText("Budget name"), { target: { value: "Monthly Expenses" } });
+    fireEvent.change(screen.getByLabelText("Monthly limit"), { target: { value: "1000" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    await screen.findByText("Monthly Expenses");
+    await screen.findByText("৳150 left · 11 days to go");
+
+    // Tap the budget bar to inspect where it was spent
+    fireEvent.click(screen.getByRole("button", { name: /Monthly Expenses/i }));
+    await screen.findByText("Where it was spent");
+    expect(screen.getByText("৳600")).toBeTruthy();
+    expect(screen.getByText("৳250")).toBeTruthy();
   });
 });

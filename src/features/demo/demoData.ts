@@ -108,7 +108,14 @@ export async function addDemoData(now = new Date()): Promise<number> {
     const budgets: [string | null, number][] = [[null, 40000], [cat("groceries"), 6000], [cat("transport"), 1500], [cat("eating_out"), 3000]];
     for (const [category_id, limit] of budgets) {
       if (taken.has(category_id)) continue;
-      const b = await insertRow<Budget>("budgets", { category_id, month, limit_paisa: tk(limit) });
+      const b = await insertRow<Budget>("budgets", {
+        category_id,
+        category_ids: category_id ? [category_id] : null,
+        name: null,
+        group_id: null,
+        month,
+        limit_paisa: tk(limit),
+      });
       refs.push({ table: "budgets", id: b.id });
     }
     await db.meta.put({ key: META_KEY, value: JSON.stringify(refs) });

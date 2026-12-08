@@ -16,7 +16,7 @@ const LEFT: Tab[] = [
 ];
 const RIGHT: Tab[] = [
   { href: "/budgets/", key: "budgets", icon: Target, match: ["/budgets"] },
-  { href: "/more/", key: "more", icon: Settings, match: ["/more", "/wallets", "/categories"] },
+  { href: "/more/", key: "more", icon: Settings, match: ["/more", "/wallets", "/categories", "/savings"] },
 ];
 
 /** `onAdd` is undefined until the data has loaded; the + then shows disabled, so the bar never shifts. */

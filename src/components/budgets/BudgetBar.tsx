@@ -1,4 +1,4 @@
-// One budget: name, spent / limit, a coloured bar and "৳1,200 left" / "৳300 left · 9 days to go" / "৳450 over".
+// One budget: name, optional category summary, spent / limit, a coloured bar and status line.
 "use client";
 
 import { useTranslations } from "next-intl";
@@ -29,25 +29,54 @@ export function useBudgetLine() {
   };
 }
 
-export function BudgetBar({ row, data, onClick }: { row: BudgetRow; data: EntriesData; onClick?: () => void }) {
+/** Display title and category summary for a budget row. */
+export function useBudgetTitle() {
   const t = useTranslations("budgets");
-  const { locale } = useLocale();
+  const { locale, banglaDigits } = useLocale();
+  return (row: BudgetRow, categories: EntriesData["categories"]) => {
+    const ids = row.categoryIds;
+    if (ids === null) {
+      return { name: row.budget.name?.trim() || t("overall"), subtitle: null as string | null, icon: "piggy-bank", color: undefined as string | undefined };
+    }
+    const cats = ids.map((id) => categories.find((c) => c.id === id)).filter((c): c is NonNullable<typeof c> => Boolean(c));
+    if (cats.length === 1) {
+      const c = cats[0];
+      const catLabel = categoryName(c, locale);
+      const custom = row.budget.name?.trim();
+      return { name: custom || catLabel, subtitle: custom && custom !== catLabel ? catLabel : null, icon: c.icon, color: c.color };
+    }
+    const firstTwo = cats.slice(0, 2).map((c) => categoryName(c, locale));
+    const extra = cats.length - 2;
+    const summary = extra > 0
+      ? t("catSummaryMore", { names: firstTwo.join(", "), count: banglaDigits ? toBanglaDigits(String(extra)) : extra })
+      : firstTwo.join(", ");
+    return {
+      name: row.budget.name?.trim() || summary,
+      subtitle: row.budget.name?.trim() ? summary : null,
+      icon: "layers",
+      color: "#0284c7",
+    };
+  };
+}
+
+export function BudgetBar({ row, data, onClick }: { row: BudgetRow; data: EntriesData; onClick?: () => void }) {
   const { formatMoney } = useMoney();
   const line = useBudgetLine();
-  const cat = data.categories.find((c) => c.id === row.budget.category_id);
-  const name = cat ? categoryName(cat, locale) : t("overall");
+  const titleOf = useBudgetTitle();
+  const { name, subtitle, icon, color } = titleOf(row, data.categories);
   const { status, ratio } = row.progress;
 
   return (
     <button type="button" onClick={onClick} disabled={!onClick} className="flex w-full items-center gap-3 py-3 text-left disabled:opacity-100">
-      <CategoryIcon name={cat?.icon ?? "piggy-bank"} color={cat?.color} />
+      <CategoryIcon name={icon} color={color} />
       <span className="min-w-0 flex-1">
         <span className="flex justify-between gap-2 text-base">
-          <span className="truncate">{name}</span>
+          <span className="min-w-0 truncate font-medium">{name}</span>
           <span className="whitespace-nowrap text-sm tabular-nums">
             {formatMoney(row.spent)} / {formatMoney(row.budget.limit_paisa)}
           </span>
         </span>
+        {subtitle && <span className="block truncate text-xs text-muted-foreground">{subtitle}</span>}
         <Progress value={Math.min(100, Math.round(ratio * 100))} aria-label={name} className={`my-1.5 ${BAR[status]}`} />
         <span className={`block text-sm ${TEXT[status]}`}>{line(row)}</span>
       </span>

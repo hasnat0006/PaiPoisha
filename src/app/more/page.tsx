@@ -2,7 +2,7 @@
 
 // More tab: Account (sign-in, sync), Wallets, Categories, the settings of spec §8 (language — digits follow it —, theme, month start day), add to home screen, the iPhone Shortcut guide,
 // suggest a feature, and (admins only) the admin dashboard.
-import { CalendarDays, ChevronRight, Languages, Shapes, ShieldCheck, SunMoon, Wallet } from "lucide-react";
+import { CalendarDays, ChevronRight, Landmark, Languages, Shapes, ShieldCheck, SunMoon, Wallet } from "lucide-react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
@@ -62,6 +62,13 @@ export default function MorePage() {
           <Link href="/categories/" className={row}>
             <Shapes className="size-5" aria-hidden />
             <span className="flex-1">{t("categories.title")}</span>
+            <ChevronRight className="size-5 text-muted-foreground" aria-hidden />
+          </Link>
+        </li>
+        <li>
+          <Link href="/savings/" className={row}>
+            <Landmark className="size-5" aria-hidden />
+            <span className="flex-1">{t("savings.title")}</span>
             <ChevronRight className="size-5 text-muted-foreground" aria-hidden />
           </Link>
         </li>
