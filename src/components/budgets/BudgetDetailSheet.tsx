@@ -59,7 +59,7 @@ export function BudgetDetailSheet({ open, onOpenChange, row, period, data, onEdi
   return (
     <Drawer open={open} onOpenChange={onOpenChange}>
       <DrawerContent className="mx-auto max-w-md data-[swipe-axis=y]:[--drawer-content-max-height:calc(100dvh-1rem)]">
-        <DrawerHeader className="flex flex-row items-center justify-between gap-2 text-left">
+        <DrawerHeader className="flex shrink-0 flex-row items-center justify-between gap-2 text-left">
           <div className="min-w-0 flex-1">
             <DrawerTitle className="truncate text-lg">{name}</DrawerTitle>
             {subtitle && <p className="truncate text-xs text-muted-foreground">{subtitle}</p>}
@@ -78,7 +78,7 @@ export function BudgetDetailSheet({ open, onOpenChange, row, period, data, onEdi
           </Button>
         </DrawerHeader>
 
-        <div className="flex flex-col gap-4 overflow-y-auto p-4 pt-0 pb-[max(1rem,env(safe-area-inset-bottom))]">
+        <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4 pt-0 pb-[max(1rem,env(safe-area-inset-bottom))]">
           <section className="rounded-xl border p-3">
             <div className="flex items-baseline justify-between gap-2">
               <span className="text-base font-semibold tabular-nums">

@@ -35,7 +35,7 @@ export function BudgetSheet(props: Props) {
   return (
     <Drawer open={props.open} onOpenChange={props.onOpenChange}>
       <DrawerContent className="mx-auto max-w-md data-[swipe-axis=y]:[--drawer-content-max-height:calc(100dvh-1rem)]">
-        <DrawerHeader className="text-left">
+        <DrawerHeader className="shrink-0 text-left">
           <DrawerTitle className="text-lg">{props.editing ? t("editTitle") : t("addTitle")}</DrawerTitle>
         </DrawerHeader>
         <BudgetForm key={props.editing?.id ?? "new"} {...props} />
@@ -96,12 +96,12 @@ function BudgetForm({ editing, month, data, hasOverall, onOpenChange }: Props) {
     );
   };
 
-  const canSwitchScope = !editing && !hasOverall;
+  const canSwitchScope = !hasOverall || initialScope === "overall";
   const allIds = expenseCategories.map((c) => c.id);
   const allSelected = allIds.length > 0 && allIds.every((id) => selected.includes(id));
 
   return (
-    <div className="flex flex-col gap-3 overflow-y-auto p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+    <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
       {canSwitchScope && (
         <ChipGroup
           label={t("scope")}

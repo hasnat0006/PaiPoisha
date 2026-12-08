@@ -103,4 +103,15 @@ describe("budgets", () => {
     expect(screen.getByText("৳600")).toBeTruthy();
     expect(screen.getByText("৳250")).toBeTruthy();
   });
+
+  it("lets an existing pre-migration Overall budget be edited into selected categories", async () => {
+    await insertRow("budgets", { category_id: null, category_ids: null, name: null, group_id: null, month: "2026-11", limit_paisa: 500000 });
+    render(<I18nProvider><AppShell><BudgetsPage /></AppShell><Toaster /></I18nProvider>);
+    fireEvent.click(await screen.findByRole("button", { name: /Overall/i }));
+    fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Selected categories" }));
+    fireEvent.click(screen.getByRole("button", { name: "Groceries" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await screen.findByText("Groceries");
+  });
 });

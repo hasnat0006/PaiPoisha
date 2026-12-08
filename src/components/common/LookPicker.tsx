@@ -15,14 +15,16 @@ interface Props {
   color: string;
   icon: string;
   onChange: (v: { color?: string; icon?: string }) => void;
+  colors?: string[];
+  icons?: string[];
 }
 
-export function LookPicker({ color, icon, onChange }: Props) {
+export function LookPicker({ color, icon, onChange, colors = COLORS, icons = ICON_NAMES }: Props) {
   const t = useTranslations("manage");
   return (
     <div className="flex flex-col gap-3">
       <div role="radiogroup" aria-label={t("color")} className="grid grid-cols-6 gap-1">
-        {COLORS.map((c, i) => (
+        {colors.map((c, i) => (
           <button
             key={c}
             type="button"
@@ -40,7 +42,7 @@ export function LookPicker({ color, icon, onChange }: Props) {
         ))}
       </div>
       <div role="radiogroup" aria-label={t("icon")} className="grid grid-cols-6 gap-1">
-        {ICON_NAMES.map((name, i) => (
+        {icons.map((name, i) => (
           <button
             key={name}
             type="button"
