@@ -81,7 +81,8 @@
     "checkTitle": "Check before saving",
     "confirm": "Confirm",
     "feeLabel": "Fee",
-    "noteLabel": "Note"
+    "noteLabel": "Note",
+    "savingsTag": "Savings"
   },
   "manage": {
     "color": "Colour",
@@ -202,7 +203,13 @@
     "clearAll": "Clear",
     "nameRequired": "Budget name",
     "nameOptional": "Budget name (optional)",
+    "nameBn": "Bangla name",
+    "nameEn": "English name",
+    "nameBnOptional": "Bangla name (optional)",
+    "nameEnOptional": "English name (optional)",
+    "nameBnPlaceholder": "যেমন: মাসের খরচ",
     "namePlaceholder": "e.g. Monthly expenses",
+    "nameHint": "One name is enough; it shows in both languages.",
     "catSummaryMore": "{names} +{count}",
     "whereSpent": "Where it was spent",
     "noSpending": "No spending in this budget yet",

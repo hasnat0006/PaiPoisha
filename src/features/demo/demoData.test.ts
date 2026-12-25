@@ -27,6 +27,12 @@ describe("demo data (dev only)", () => {
     expect(txs.some((t) => t.type === "income")).toBe(true);
     expect((await db.wallets.count())).toBe(4);
     expect((await db.budgets.toArray()).every((b) => b.month === "2026-11")).toBe(true);
+    const deposits = await db.deposits.toArray();
+    expect(deposits.length).toBe(4);
+    expect(deposits.some((d) => d.kind === "dps" && d.status === "active")).toBe(true);
+    expect(deposits.some((d) => d.kind === "fdr" && d.status === "active")).toBe(true);
+    expect(deposits.some((d) => d.status === "matured")).toBe(true);
+    expect(deposits.every((d) => d.auto_deduct === false)).toBe(true);
     const balances = walletBalances(await db.wallets.toArray(), txs);
     expect([...balances.values()].every((b) => Number.isInteger(b) && b > 0)).toBe(true); // realistic: no wallet goes negative
   });
@@ -43,6 +49,7 @@ describe("demo data (dev only)", () => {
     expect((await db.transactions.toArray()).map((t) => t.id)).toEqual([mine.id]);
     expect(await db.wallets.count()).toBe(1);
     expect(await db.budgets.count()).toBe(0);
+    expect(await db.deposits.count()).toBe(0);
   });
 
   it("fills a fresh dev database once; after Remove it stays removed", async () => {

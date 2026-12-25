@@ -26,7 +26,7 @@ export const COLUMNS: Record<SyncedTable, readonly string[]> = {
   wallets: [...SYNC, "name", "kind", "provider", "opening_balance_paisa", "color", "icon", "archived", "sort_order"],
   categories: [...SYNC, "key", "name_en", "name_bn", "type", "icon", "color", "is_default", "is_system", "hidden", "sort_order"],
   transactions: [...SYNC, "type", "amount_paisa", "wallet_id", "to_wallet_id", "category_id", "fee_paisa", "note", "occurred_at"],
-  budgets: [...SYNC, "category_id", "category_ids", "name", "group_id", "month", "limit_paisa"],
+  budgets: [...SYNC, "category_id", "category_ids", "name", "name_en", "name_bn", "group_id", "month", "limit_paisa"],
   deposits: [
     ...SYNC,
     "kind",

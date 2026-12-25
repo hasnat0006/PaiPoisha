@@ -4,6 +4,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AppShell } from "@/components/shell/AppShell";
 import { Toaster } from "@/components/ui/sonner";
 import { db } from "@/db/db";
+import { insertRow } from "@/db/repo";
+import { ensureSeeded } from "@/db/seed";
+import type { Transaction } from "@/db/types";
 import { I18nProvider } from "@/i18n/provider";
 import HomePage from "./page";
 
@@ -169,5 +172,37 @@ describe("adding and listing entries", () => {
     expect(await screen.findByText("Add a second wallet to make a transfer")).toBeTruthy();
     const save = screen.getAllByRole("button", { name: "Save" })[0];
     expect(within(save.parentElement!).getByRole("button", { name: "Save" })).toHaveProperty("disabled", true);
+  });
+
+  it("opens budget details when tapping a budget alert on Home", async () => {
+    await ensureSeeded("Cash");
+    const cash = (await db.wallets.toArray())[0];
+    const groceries = (await db.categories.toArray()).find((c) => c.key === "groceries")!;
+    const month = new Date().toISOString().slice(0, 7);
+    await insertRow("budgets", {
+      category_id: groceries.id,
+      category_ids: [groceries.id],
+      name: "Home",
+      name_en: "Home",
+      name_bn: "বাসা",
+      group_id: "g-home",
+      month,
+      limit_paisa: 100000,
+    });
+    await insertRow<Transaction>("transactions", {
+      type: "expense",
+      amount_paisa: 90000,
+      wallet_id: cash.id,
+      to_wallet_id: null,
+      category_id: groceries.id,
+      fee_paisa: 0,
+      note: "Rent bill",
+      occurred_at: new Date().toISOString(),
+    });
+
+    renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: /Home/i }));
+    await screen.findByText("Where it was spent");
+    expect(screen.getAllByText(/Rent bill/).length).toBeGreaterThan(0);
   });
 });

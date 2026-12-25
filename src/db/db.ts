@@ -71,6 +71,26 @@ export class MoneyDB extends Dexie {
             d.last_deducted_month ??= null;
           }),
       );
+    this.version(4)
+      .stores({
+        settings: "id, _dirty",
+        wallets: "id, sort_order, archived, _dirty, updated_at",
+        categories: "id, key, type, sort_order, _dirty, updated_at",
+        transactions:
+          "id, occurred_at, wallet_id, to_wallet_id, category_id, type, [wallet_id+occurred_at], _dirty, updated_at",
+        budgets: "id, [month+category_id], group_id, _dirty, updated_at",
+        deposits: "id, kind, status, start_date, _dirty, updated_at",
+        meta: "key",
+      })
+      .upgrade((tx) =>
+        tx
+          .table<Budget>("budgets")
+          .toCollection()
+          .modify((b) => {
+            b.name_en ??= null;
+            b.name_bn ??= null;
+          }),
+      );
   }
 }
 

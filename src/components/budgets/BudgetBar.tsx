@@ -7,6 +7,7 @@ import { Progress } from "@/components/ui/progress";
 import type { EntriesData } from "@/features/entries/useEntries";
 import type { BudgetRow } from "@/features/budgets/budgetRows";
 import { useLocale, useMoney } from "@/i18n/provider";
+import { budgetDisplayName } from "@/lib/budgets";
 import { categoryName } from "@/lib/entries";
 import { toBanglaDigits } from "@/lib/money";
 
@@ -34,15 +35,15 @@ export function useBudgetTitle() {
   const t = useTranslations("budgets");
   const { locale, banglaDigits } = useLocale();
   return (row: BudgetRow, categories: EntriesData["categories"]) => {
+    const custom = budgetDisplayName(row.budget, locale);
     const ids = row.categoryIds;
     if (ids === null) {
-      return { name: row.budget.name?.trim() || t("overall"), subtitle: null as string | null, icon: "piggy-bank", color: undefined as string | undefined };
+      return { name: custom || t("overall"), subtitle: null as string | null, icon: "piggy-bank", color: undefined as string | undefined };
     }
     const cats = ids.map((id) => categories.find((c) => c.id === id)).filter((c): c is NonNullable<typeof c> => Boolean(c));
     if (cats.length === 1) {
       const c = cats[0];
       const catLabel = categoryName(c, locale);
-      const custom = row.budget.name?.trim();
       return { name: custom || catLabel, subtitle: custom && custom !== catLabel ? catLabel : null, icon: c.icon, color: c.color };
     }
     const firstTwo = cats.slice(0, 2).map((c) => categoryName(c, locale));
@@ -51,8 +52,8 @@ export function useBudgetTitle() {
       ? t("catSummaryMore", { names: firstTwo.join(", "), count: banglaDigits ? toBanglaDigits(String(extra)) : extra })
       : firstTwo.join(", ");
     return {
-      name: row.budget.name?.trim() || summary,
-      subtitle: row.budget.name?.trim() ? summary : null,
+      name: custom || summary,
+      subtitle: custom ? summary : null,
       icon: "layers",
       color: "#0284c7",
     };

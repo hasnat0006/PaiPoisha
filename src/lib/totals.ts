@@ -1,6 +1,7 @@
 /**
  * Period totals (money-rules skill): Spent = expenses + transfer fees; Income = income;
- * transfer amounts and the "adjustment" category are left out of both; Net = Income − Spent.
+ * transfer amounts, the "adjustment" category and DPS/FDR savings payments are left out
+ * of expenses (and therefore Net = Income − Spent).
  * Callers pass entries already limited to the period and with deleted rows removed.
  */
 import type { Category, Transaction } from "@/db/types";
@@ -8,44 +9,54 @@ import type { Paisa } from "./money";
 
 type Tx = Pick<Transaction, "type" | "amount_paisa" | "fee_paisa" | "category_id">;
 
+export const SAVINGS_KEYS = new Set(["dps", "fdr"]);
+export const isSavingsKey = (key: string | null | undefined): boolean => !!key && SAVINGS_KEYS.has(key);
+
 export interface Totals {
   income: Paisa;
   spent: Paisa;
   net: Paisa;
 }
 
-/** System category ids the totals need. Either may be missing (e.g. before seeding). */
+/** System/special category ids the totals need. Any may be missing (e.g. before seeding). */
 export interface TotalsCtx {
   adjustmentId?: string;
   feesId?: string;
+  savingsIds?: Set<string>;
 }
+
+const isSavingsTx = (categoryId: string | null | undefined, savingsIds?: Set<string>) =>
+  !!categoryId && !!savingsIds?.has(categoryId);
 
 export const totalsCtx = (cats: Pick<Category, "id" | "key">[]): TotalsCtx => ({
   adjustmentId: cats.find((c) => c.key === "adjustment")?.id,
   feesId: cats.find((c) => c.key === "fees")?.id,
+  savingsIds: new Set(cats.filter((c) => isSavingsKey(c.key)).map((c) => c.id)),
 });
 
-export function periodTotals(txs: Tx[], { adjustmentId }: TotalsCtx): Totals {
+export function periodTotals(txs: Tx[], { adjustmentId, savingsIds }: TotalsCtx): Totals {
   let income = 0;
   let spent = 0;
   for (const t of txs) {
     if (t.type === "transfer") spent += t.fee_paisa;
     else if (t.category_id === adjustmentId) continue;
     else if (t.type === "income") income += t.amount_paisa;
-    else spent += t.amount_paisa;
+    else if (!isSavingsTx(t.category_id, savingsIds)) spent += t.amount_paisa;
   }
   return { income, spent, net: income - spent };
 }
 
 /** Spent per category id, biggest first. Transfer fees count under the "fees" category. */
-export function spendingByCategory(txs: Tx[], { adjustmentId, feesId }: TotalsCtx): { categoryId: string; spent: Paisa }[] {
+export function spendingByCategory(txs: Tx[], { adjustmentId, feesId, savingsIds }: TotalsCtx): { categoryId: string; spent: Paisa }[] {
   const by = new Map<string, Paisa>();
   const add = (id: string | null | undefined, p: Paisa) => {
     if (id && p > 0) by.set(id, (by.get(id) ?? 0) + p);
   };
   for (const t of txs) {
     if (t.type === "transfer") add(feesId, t.fee_paisa);
-    else if (t.type === "expense" && t.category_id !== adjustmentId) add(t.category_id, t.amount_paisa);
+    else if (t.type === "expense" && t.category_id !== adjustmentId && !isSavingsTx(t.category_id, savingsIds)) {
+      add(t.category_id, t.amount_paisa);
+    }
   }
   return [...by].map(([categoryId, spent]) => ({ categoryId, spent })).sort((a, b) => b.spent - a.spent);
 }

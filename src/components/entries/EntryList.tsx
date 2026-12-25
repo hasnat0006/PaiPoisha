@@ -6,7 +6,7 @@ import type { Transaction } from "@/db/types";
 import type { EntriesData } from "@/features/entries/useEntries";
 import { useLocale, useMoney } from "@/i18n/provider";
 import { addDays, categoryName, dhakaDay, groupByDay } from "@/lib/entries";
-import { netOf, totalsCtx } from "@/lib/totals";
+import { isSavingsKey, netOf, totalsCtx } from "@/lib/totals";
 import { CategoryIcon } from "./CategoryIcon";
 
 const AMOUNT_CLASS = {
@@ -14,6 +14,7 @@ const AMOUNT_CLASS = {
   income: "text-green-600 dark:text-green-400",
   transfer: "text-muted-foreground",
 } as const;
+const SAVINGS_AMOUNT_CLASS = "text-sky-600 dark:text-sky-400";
 
 interface Props {
   entries: Transaction[]; // the rows to show, newest first
@@ -71,8 +72,10 @@ function EntryRow({ tx, data, onOpen }: { tx: Transaction; data: EntriesData; on
   const wallet = (id: string | null) => data.wallets.find((w) => w.id === id)?.name ?? "";
   const cat = data.categories.find((c) => c.id === tx.category_id);
   const isTransfer = tx.type === "transfer";
+  const isSavings = tx.type === "expense" && isSavingsKey(cat?.key);
   const title = isTransfer ? t("transfer") : cat ? categoryName(cat, locale) : "";
   const where = isTransfer ? `${wallet(tx.wallet_id)} → ${wallet(tx.to_wallet_id)}` : wallet(tx.wallet_id);
+  const meta = isSavings ? `${where} · ${t("savingsTag")}` : where;
   const sign = tx.type === "expense" ? -tx.amount_paisa : tx.amount_paisa;
 
   return (
@@ -80,10 +83,10 @@ function EntryRow({ tx, data, onOpen }: { tx: Transaction; data: EntriesData; on
       <CategoryIcon name={isTransfer ? "arrow-left-right" : (cat?.icon ?? "")} color={cat?.color} />
       <span className="min-w-0 flex-1">
         <span className="block truncate text-base">{title}</span>
-        <span className="block truncate text-sm text-muted-foreground">{tx.note ? `${tx.note} · ${where}` : where}</span>
+        <span className="block truncate text-sm text-muted-foreground">{tx.note ? `${tx.note} · ${meta}` : meta}</span>
       </span>
       <span className="text-right">
-        <span className={`block whitespace-nowrap text-base font-medium tabular-nums ${AMOUNT_CLASS[tx.type]}`}>
+        <span className={`block whitespace-nowrap text-base font-medium tabular-nums ${isSavings ? SAVINGS_AMOUNT_CLASS : AMOUNT_CLASS[tx.type]}`}>
           {isTransfer ? formatMoney(tx.amount_paisa) : formatMoney(sign, { signed: true })}
         </span>
         {tx.fee_paisa > 0 && (

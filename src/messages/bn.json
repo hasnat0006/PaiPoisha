@@ -81,7 +81,8 @@
     "checkTitle": "সেভ করার আগে দেখে নিন",
     "confirm": "নিশ্চিত করুন",
     "feeLabel": "চার্জ",
-    "noteLabel": "নোট"
+    "noteLabel": "নোট",
+    "savingsTag": "সঞ্চয়"
   },
   "manage": {
     "color": "রং",
@@ -202,7 +203,13 @@
     "clearAll": "মুছুন",
     "nameRequired": "বাজেটের নাম",
     "nameOptional": "বাজেটের নাম (ঐচ্ছিক)",
-    "namePlaceholder": "যেমন: মাসের খরচ",
+    "nameBn": "বাংলা নাম",
+    "nameEn": "ইংরেজি নাম",
+    "nameBnOptional": "বাংলা নাম (ঐচ্ছিক)",
+    "nameEnOptional": "ইংরেজি নাম (ঐচ্ছিক)",
+    "nameBnPlaceholder": "যেমন: মাসের খরচ",
+    "namePlaceholder": "e.g. Monthly expenses",
+    "nameHint": "একটি নাম দিলেই হবে, দুই ভাষাতেই সেটি দেখাবে।",
     "catSummaryMore": "{names} +{count}",
     "whereSpent": "কোথায় খরচ হয়েছে",
     "noSpending": "এই বাজেটে এখনো কোনো খরচ নেই",

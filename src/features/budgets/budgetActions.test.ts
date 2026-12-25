@@ -38,14 +38,22 @@ describe("budget writes", () => {
     await expect(setBudget("2026-09", "food", 0)).rejects.toThrow();
   });
 
-  it("saves and carries forward a multi-category budget", async () => {
-    await saveBudget({ month: "2026-09", limit: 1500000, categoryIds: ["food", "bus", "shop"], name: "Monthly Expenses" });
+  it("saves and carries forward a multi-category budget with Bangla and English names", async () => {
+    await saveBudget({
+      month: "2026-09",
+      limit: 1500000,
+      categoryIds: ["food", "bus", "shop"],
+      nameEn: "Monthly Expenses",
+      nameBn: "মাসের খরচ",
+    });
     const carried = activeBudgets(await db.budgets.toArray(), "2026-11");
     expect(carried).toHaveLength(1);
     expect(carried[0]).toMatchObject({
       category_id: null,
       category_ids: ["food", "bus", "shop"],
       name: "Monthly Expenses",
+      name_en: "Monthly Expenses",
+      name_bn: "মাসের খরচ",
       limit_paisa: 1500000,
     });
   });

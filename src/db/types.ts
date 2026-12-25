@@ -80,7 +80,9 @@ export interface Transaction extends SyncFields {
 export interface Budget extends SyncFields {
   category_id: string | null; // null = overall monthly budget (or multi-category when category_ids is set)
   category_ids: string[] | null; // non-empty for multi-category budgets; null for legacy single/overall
-  name: string | null; // custom name (up to 30 chars)
+  name: string | null; // legacy custom name (up to 30 chars; kept for older app versions)
+  name_en: string | null; // custom English name (up to 30 chars)
+  name_bn: string | null; // custom Bangla name (up to 30 chars)
   group_id: string | null; // stable across months for copy-forward & deduplication
   month: string; // "YYYY-MM" (the period's start month)
   limit_paisa: Paisa;

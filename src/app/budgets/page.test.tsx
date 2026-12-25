@@ -61,7 +61,7 @@ describe("budgets", () => {
   });
 
   it("carries last month's budget into this month", async () => {
-    await insertRow("budgets", { category_id: null, category_ids: null, name: null, group_id: null, month: "2026-10", limit_paisa: 500000 }); // overall ৳5,000 in October
+    await insertRow("budgets", { category_id: null, category_ids: null, name: null, name_en: null, name_bn: null, group_id: null, month: "2026-10", limit_paisa: 500000 }); // overall ৳5,000 in October
     render(<I18nProvider><AppShell><BudgetsPage /></AppShell></I18nProvider>);
     await screen.findByText("Overall");
     await waitFor(() => expect(screen.getByText("৳5,000 left")).toBeTruthy());
@@ -90,7 +90,8 @@ describe("budgets", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Selected categories" }));
     fireEvent.click(screen.getByRole("button", { name: "Groceries" }));
     fireEvent.click(screen.getByRole("button", { name: "Transport" }));
-    fireEvent.change(screen.getByLabelText("Budget name"), { target: { value: "Monthly Expenses" } });
+    fireEvent.change(screen.getByLabelText("Bangla name"), { target: { value: "মাসের খরচ" } });
+    fireEvent.change(screen.getByLabelText("English name"), { target: { value: "Monthly Expenses" } });
     fireEvent.change(screen.getByLabelText("Monthly limit"), { target: { value: "1000" } });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
 
@@ -105,7 +106,7 @@ describe("budgets", () => {
   });
 
   it("lets an existing pre-migration Overall budget be edited into selected categories", async () => {
-    await insertRow("budgets", { category_id: null, category_ids: null, name: null, group_id: null, month: "2026-11", limit_paisa: 500000 });
+    await insertRow("budgets", { category_id: null, category_ids: null, name: null, name_en: null, name_bn: null, group_id: null, month: "2026-11", limit_paisa: 500000 });
     render(<I18nProvider><AppShell><BudgetsPage /></AppShell><Toaster /></I18nProvider>);
     fireEvent.click(await screen.findByRole("button", { name: /Overall/i }));
     fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
@@ -113,5 +114,30 @@ describe("budgets", () => {
     fireEvent.click(screen.getByRole("button", { name: "Groceries" }));
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await screen.findByText("Groceries");
+  });
+
+  it("shows all matching transactions when opening a budget, not just the first 10", async () => {
+    await insertRow("budgets", { category_id: ids.groceries, category_ids: [ids.groceries], name: null, name_en: null, name_bn: null, group_id: "g-groceries", month: "2026-11", limit_paisa: 500000 });
+    for (let i = 1; i <= 12; i++) {
+      const day = String(i).padStart(2, "0");
+      await insertRow<Transaction>("transactions", {
+        type: "expense",
+        amount_paisa: 10000,
+        wallet_id: ids.cash,
+        to_wallet_id: null,
+        category_id: ids.groceries,
+        fee_paisa: 0,
+        note: `Grocery item ${i}`,
+        occurred_at: `2026-11-${day}T10:00:00+06:00`,
+      });
+    }
+
+    render(<I18nProvider><AppShell><BudgetsPage /></AppShell><Toaster /></I18nProvider>);
+    fireEvent.click(await screen.findByRole("button", { name: /Groceries/i }));
+    await screen.findByText("Where it was spent");
+
+    for (let i = 1; i <= 12; i++) {
+      expect(screen.getByText(new RegExp(`Grocery item ${i}\\b`))).toBeTruthy();
+    }
   });
 });

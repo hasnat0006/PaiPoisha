@@ -231,7 +231,7 @@ describe("COLUMNS", () => {
     wallets: { ...sync, name: 0, kind: 0, provider: 0, opening_balance_paisa: 0, color: 0, icon: 0, archived: 0, sort_order: 0 } satisfies Full<Wallet>,
     categories: { ...sync, key: 0, name_en: 0, name_bn: 0, type: 0, icon: 0, color: 0, is_default: 0, is_system: 0, hidden: 0, sort_order: 0 } satisfies Full<Category>,
     transactions: { ...sync, type: 0, amount_paisa: 0, wallet_id: 0, to_wallet_id: 0, category_id: 0, fee_paisa: 0, note: 0, occurred_at: 0 } satisfies Full<Transaction>,
-    budgets: { ...sync, category_id: 0, category_ids: 0, name: 0, group_id: 0, month: 0, limit_paisa: 0 } satisfies Full<Budget>,
+    budgets: { ...sync, category_id: 0, category_ids: 0, name: 0, name_en: 0, name_bn: 0, group_id: 0, month: 0, limit_paisa: 0 } satisfies Full<Budget>,
     deposits: {
       ...sync,
       kind: 0,

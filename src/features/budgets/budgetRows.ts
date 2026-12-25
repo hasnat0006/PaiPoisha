@@ -66,10 +66,14 @@ export function budgetRows(data: EntriesData, period: Period, now = new Date()):
 
 /** Transactions in `period` that count toward `row`. */
 export function budgetEntries(data: EntriesData, row: BudgetRow, period: Period): Transaction[] {
-  const { adjustmentId, feesId } = totalsCtx(data.categories);
+  const { adjustmentId, feesId, savingsIds } = totalsCtx(data.categories);
   const inP = data.entries.filter((t) => inPeriod(t.occurred_at, period));
   if (row.categoryIds === null) {
-    return inP.filter((t) => (t.type === "expense" && t.category_id !== adjustmentId) || (t.type === "transfer" && t.fee_paisa > 0));
+    return inP.filter(
+      (t) =>
+        (t.type === "expense" && t.category_id !== adjustmentId && !(t.category_id && savingsIds?.has(t.category_id))) ||
+        (t.type === "transfer" && t.fee_paisa > 0),
+    );
   }
   const set = new Set(row.categoryIds);
   return inP.filter(
@@ -85,8 +89,9 @@ export function budgetEntries(data: EntriesData, row: BudgetRow, period: Period)
  */
 export function budgetAlert(data: EntriesData, row: EntryFields, editingId?: string, now = new Date()): BudgetRow | null {
   if (row.type === "income" || (row.type === "transfer" && row.fee_paisa === 0)) return null;
+  const { feesId, savingsIds } = totalsCtx(data.categories);
+  if (row.type === "expense" && row.category_id && savingsIds?.has(row.category_id)) return null;
   const entries = [...data.entries.filter((t) => t.id !== editingId), row as Transaction];
-  const { feesId } = totalsCtx(data.categories);
   const hit = (r: BudgetRow) =>
     r.categoryIds === null ||
     (row.category_id !== null && r.categoryIds.includes(row.category_id)) ||

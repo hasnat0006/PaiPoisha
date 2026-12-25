@@ -11,6 +11,16 @@ type B = Pick<Budget, "category_id" | "month" | "limit_paisa" | "deleted_at" | "
   group_id?: string | null;
 };
 
+/** Display name for a budget in `locale`, falling back across bilingual and legacy `name`. */
+export function budgetDisplayName(
+  b: Pick<Budget, "name"> & { name_en?: string | null; name_bn?: string | null },
+  locale: "bn" | "en",
+): string | null {
+  const first = locale === "bn" ? b.name_bn : b.name_en;
+  const second = locale === "bn" ? b.name_en : b.name_bn;
+  return (first?.trim() || second?.trim() || b.name?.trim() || null);
+}
+
 /** Category IDs covered by a budget, or null for the Overall budget. */
 export function budgetCategoryIds(b: Pick<B, "category_id" | "category_ids">): string[] | null {
   if (b.category_ids && b.category_ids.length > 0) return b.category_ids;

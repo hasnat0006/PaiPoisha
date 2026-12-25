@@ -7,8 +7,9 @@
  */
 import { db } from "@/db/db";
 import { insertRow, softDelete } from "@/db/repo";
-import type { Budget, Category, SyncedTable, Transaction, TransactionType, Wallet } from "@/db/types";
+import type { Budget, Category, Deposit, SyncedTable, Transaction, TransactionType, Wallet } from "@/db/types";
 import { PRESETS } from "@/features/wallets/presets";
+import { addMonthsIsoDate } from "@/lib/deposits";
 import { DEFAULT_START_DAY, getPeriod } from "@/lib/period";
 
 const META_KEY = "demo_rows";
@@ -57,7 +58,7 @@ export async function addDemoData(now = new Date()): Promise<number> {
   const rnd = random(20261108);
   const between = (lo: number, hi: number) => lo + Math.floor(rnd() * (hi - lo + 1));
 
-  await db.transaction("rw", [db.wallets, db.transactions, db.budgets, db.settings, db.meta], async () => {
+  await db.transaction("rw", [db.wallets, db.transactions, db.budgets, db.deposits, db.settings, db.meta], async () => {
     const wallet = async (name: string, preset: keyof typeof PRESETS, opening: number, sort_order: number) => {
       const w = await insertRow<Wallet>("wallets", { name, ...PRESETS[preset], opening_balance_paisa: tk(opening), archived: false, sort_order });
       refs.push({ table: "wallets", id: w.id });
@@ -112,12 +113,110 @@ export async function addDemoData(now = new Date()): Promise<number> {
         category_id,
         category_ids: category_id ? [category_id] : null,
         name: null,
+        name_en: null,
+        name_bn: null,
         group_id: null,
         month,
         limit_paisa: tk(limit),
       });
       refs.push({ table: "budgets", id: b.id });
     }
+
+    // Sample DPS & FDR plans (auto_deduct off so balances stay deterministic).
+    const today = new Date(now.getTime() + 6 * 3_600_000).toISOString().slice(0, 10);
+    const deposit = async (fields: Omit<Deposit, keyof import("@/db/types").SyncFields>) => {
+      const d = await insertRow<Deposit>("deposits", fields);
+      refs.push({ table: "deposits", id: d.id });
+    };
+    const dpsStart = addMonthsIsoDate(today, -8);
+    await deposit({
+      kind: "dps",
+      name: "DBBL DPS",
+      institution: "DBBL",
+      principal_paisa: 0,
+      installment_paisa: tk(5000),
+      interest_bps: 850,
+      tenure_months: 36,
+      start_date: dpsStart,
+      maturity_date: addMonthsIsoDate(dpsStart, 36),
+      deposit_day: 10,
+      installments_paid: 8,
+      auto_deduct: false,
+      last_deducted_month: null,
+      maturity_amount_paisa: null,
+      status: "active",
+      wallet_id: bank,
+      color: "#0284c7",
+      icon: "landmark",
+      note: "ভবিষ্যৎ সঞ্চয়",
+    });
+    const bkashDpsStart = addMonthsIsoDate(today, -5);
+    await deposit({
+      kind: "dps",
+      name: "bKash DPS",
+      institution: "bKash",
+      principal_paisa: 0,
+      installment_paisa: tk(2000),
+      interest_bps: 750,
+      tenure_months: 24,
+      start_date: bkashDpsStart,
+      maturity_date: addMonthsIsoDate(bkashDpsStart, 24),
+      deposit_day: 15,
+      installments_paid: 5,
+      auto_deduct: false,
+      last_deducted_month: null,
+      maturity_amount_paisa: null,
+      status: "active",
+      wallet_id: bkash,
+      color: "#db2777",
+      icon: "piggy-bank",
+      note: "",
+    });
+    const fdrStart = addMonthsIsoDate(today, -4);
+    await deposit({
+      kind: "fdr",
+      name: "DBBL FDR",
+      institution: "DBBL",
+      principal_paisa: tk(100000),
+      installment_paisa: 0,
+      interest_bps: 925,
+      tenure_months: 12,
+      start_date: fdrStart,
+      maturity_date: addMonthsIsoDate(fdrStart, 12),
+      deposit_day: null,
+      installments_paid: 0,
+      auto_deduct: false,
+      last_deducted_month: null,
+      maturity_amount_paisa: null,
+      status: "active",
+      wallet_id: bank,
+      color: "#16a34a",
+      icon: "banknote",
+      note: "জরুরি তহবিল",
+    });
+    const oldFdrStart = addMonthsIsoDate(today, -14);
+    await deposit({
+      kind: "fdr",
+      name: "পুরনো FDR",
+      institution: "DBBL",
+      principal_paisa: tk(50000),
+      installment_paisa: 0,
+      interest_bps: 800,
+      tenure_months: 12,
+      start_date: oldFdrStart,
+      maturity_date: addMonthsIsoDate(oldFdrStart, 12),
+      deposit_day: null,
+      installments_paid: 0,
+      auto_deduct: false,
+      last_deducted_month: null,
+      maturity_amount_paisa: null,
+      status: "matured",
+      wallet_id: bank,
+      color: "#7c3aed",
+      icon: "wallet",
+      note: "",
+    });
+
     await db.meta.put({ key: META_KEY, value: JSON.stringify(refs) });
   });
   return refs.length;
@@ -128,10 +227,10 @@ export async function removeDemoData(): Promise<void> {
   const saved = await db.meta.get(META_KEY);
   if (!saved) return;
   const refs: Ref[] = JSON.parse(saved.value);
-  // Children first, so no entry is ever left pointing at a removed wallet.
-  for (const table of ["budgets", "transactions", "wallets"] as const) {
+  // Children first, so no entry or deposit is ever left pointing at a removed wallet.
+  for (const table of ["budgets", "deposits", "transactions", "wallets"] as const) {
     for (const { id } of refs.filter((r) => r.table === table)) {
-      const row = await db.table<Category | Transaction | Wallet | Budget, string>(table).get(id);
+      const row = await db.table<Category | Transaction | Wallet | Budget | Deposit, string>(table).get(id);
       if (!row) continue;
       if (row.user_id === null) await db.table(table).delete(id);
       else if (!row.deleted_at) await softDelete(table, id);

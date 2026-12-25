@@ -10,8 +10,8 @@ const data = (budgets: Partial<Budget>[], entries: Partial<Transaction>[] = []):
   entries: entries as Transaction[],
   wallets: [],
   activeWallets: [],
-  categories: [cat("food"), cat("bus"), cat("shop"), cat("fees", "fees"), cat("adj", "adjustment")],
-  budgets: budgets.map((b) => ({ month: "2026-11", category_ids: null, name: null, group_id: null, deleted_at: null, ...b }) as Budget),
+  categories: [cat("food"), cat("bus"), cat("shop"), cat("fees", "fees"), cat("adj", "adjustment"), cat("dps", "dps"), cat("fdr", "fdr")],
+  budgets: budgets.map((b) => ({ month: "2026-11", category_ids: null, name: null, name_en: null, name_bn: null, group_id: null, deleted_at: null, ...b }) as Budget),
   settings: null,
   startDay: 1,
 });
@@ -64,5 +64,22 @@ describe("budgetAlert", () => {
     expect(budgetEntries(d, rows[0], period).map((x) => x.id)).toEqual(["t1", "t2"]);
     expect(budgetAlert(d, entry({ category_id: "bus", amount_paisa: 10000 }), undefined, now)?.progress.status).toBe("near");
     expect(budgetAlert(d, entry({ category_id: "shop", amount_paisa: 10000 }), undefined, now)).toBeNull();
+  });
+
+  it("excludes DPS and FDR savings payments from Overall budget totals, entries, and alerts", () => {
+    const d = data(
+      [{ id: "overall", category_id: null, limit_paisa: 100000 }],
+      [
+        entry({ id: "food1", category_id: "food", amount_paisa: 40000 }),
+        entry({ id: "dps1", category_id: "dps", amount_paisa: 500000 }),
+        entry({ id: "fdr1", category_id: "fdr", amount_paisa: 1000000 }),
+      ],
+    );
+    const period = periodFromKey("2026-11", 1);
+    const [overall] = budgetRows(d, period, now);
+    expect(overall.spent).toBe(40000);
+    expect(overall.breakdown).toEqual([{ categoryId: "food", spent: 40000 }]);
+    expect(budgetEntries(d, overall, period).map((t) => t.id)).toEqual(["food1"]);
+    expect(budgetAlert(d, entry({ category_id: "dps", amount_paisa: 500000 }), undefined, now)).toBeNull();
   });
 });

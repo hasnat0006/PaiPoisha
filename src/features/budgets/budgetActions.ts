@@ -23,6 +23,8 @@ async function ownRows(month: string): Promise<Budget[]> {
         category_id: r.category_id,
         category_ids: r.category_ids ?? null,
         name: r.name ?? null,
+        name_en: r.name_en ?? null,
+        name_bn: r.name_bn ?? null,
         group_id: r.group_id ?? null,
         month,
         limit_paisa: r.limit_paisa,
@@ -36,15 +38,20 @@ export interface SaveBudgetParams {
   month: string;
   limit: Paisa;
   categoryIds: string[] | null; // null = Overall
-  name: string | null;
+  name?: string | null;
+  nameEn?: string | null;
+  nameBn?: string | null;
   editing?: Budget | null;
 }
 
 /** Create or update a budget (Overall, single-category, or multi-category) in `month`. */
-export async function saveBudget({ month, limit, categoryIds, name, editing }: SaveBudgetParams): Promise<void> {
+export async function saveBudget({ month, limit, categoryIds, name, nameEn, nameBn, editing }: SaveBudgetParams): Promise<void> {
   if (!isValidAmount(limit)) throw new Error("invalid-limit");
   const cleanIds = categoryIds && categoryIds.length > 0 ? [...new Set(categoryIds)] : null;
-  const cleanName = name?.trim().slice(0, BUDGET_NAME_MAX) || null;
+  const cleanEn = nameEn?.trim().slice(0, BUDGET_NAME_MAX) || null;
+  const cleanBn = nameBn?.trim().slice(0, BUDGET_NAME_MAX) || null;
+  const legacyFallback = name?.trim().slice(0, BUDGET_NAME_MAX) || null;
+  const cleanName = cleanEn || cleanBn || legacyFallback || null;
   const legacyCatId = cleanIds && cleanIds.length === 1 ? cleanIds[0] : null;
 
   await db.transaction("rw", db.budgets, async () => {
@@ -56,6 +63,8 @@ export async function saveBudget({ month, limit, categoryIds, name, editing }: S
         category_id: legacyCatId,
         category_ids: cleanIds,
         name: cleanName,
+        name_en: cleanEn,
+        name_bn: cleanBn,
         limit_paisa: limit,
       });
     } else {
@@ -63,6 +72,8 @@ export async function saveBudget({ month, limit, categoryIds, name, editing }: S
         category_id: legacyCatId,
         category_ids: cleanIds,
         name: cleanName,
+        name_en: cleanEn,
+        name_bn: cleanBn,
         group_id: cleanIds === null ? null : newId(),
         month,
         limit_paisa: limit,
@@ -84,6 +95,8 @@ export async function setBudget(month: string, categoryId: string | null, limit:
         category_id: categoryId,
         category_ids: categoryId ? [categoryId] : null,
         name: null,
+        name_en: null,
+        name_bn: null,
         group_id: categoryId ? newId() : null,
         month,
         limit_paisa: limit,

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { periodTotals, sharePercents, spendingByCategory, topWithOthers } from "./totals";
+import { periodTotals, sharePercents, spendingByCategory, topWithOthers, totalsCtx } from "./totals";
 
-const ctx = { adjustmentId: "adj", feesId: "fees" };
+const ctx = { adjustmentId: "adj", feesId: "fees", savingsIds: new Set(["dps", "fdr"]) };
 const e = (category_id: string, amount_paisa: number) => ({ type: "expense" as const, amount_paisa, fee_paisa: 0, category_id });
 const i = (category_id: string, amount_paisa: number) => ({ type: "income" as const, amount_paisa, fee_paisa: 0, category_id });
 const tr = (amount_paisa: number, fee_paisa = 0) => ({ type: "transfer" as const, amount_paisa, fee_paisa, category_id: null });
@@ -11,9 +11,19 @@ describe("periodTotals", () => {
     expect(periodTotals([], ctx)).toEqual({ income: 0, spent: 0, net: 0 });
   });
 
-  it("counts transfer fees as spent and leaves out transfer amounts and adjustments", () => {
-    const t = periodTotals([tr(100000, 1850), e("adj", 5000), i("adj", 7000), e("food", 2000)], ctx);
+  it("counts transfer fees as spent and leaves out transfer amounts, adjustments, and DPS/FDR savings", () => {
+    const t = periodTotals([tr(100000, 1850), e("adj", 5000), i("adj", 7000), e("dps", 500000), e("fdr", 1000000), e("food", 2000)], ctx);
     expect(t).toEqual({ income: 0, spent: 3850, net: -3850 }); // ৳18.50 fee + ৳20 food
+  });
+
+  it("derives savingsIds from dps and fdr category keys in totalsCtx", () => {
+    const built = totalsCtx([
+      { id: "c1", key: "dps" },
+      { id: "c2", key: "fdr" },
+      { id: "c3", key: "dps_return" },
+      { id: "c4", key: "groceries" },
+    ]);
+    expect([...(built.savingsIds ?? [])].sort()).toEqual(["c1", "c2"]);
   });
 
   it("matches a hand calculation on 30 mixed entries (spec §6 Done when)", () => {
@@ -37,8 +47,8 @@ describe("periodTotals", () => {
 });
 
 describe("spendingByCategory", () => {
-  it("groups expenses, puts fees under the fees category, biggest first", () => {
-    const rows = spendingByCategory([e("food", 1000), e("bus", 3000), e("food", 500), tr(50000, 1850), i("salary", 9), e("adj", 99)], ctx);
+  it("groups expenses, puts fees under the fees category, excludes DPS/FDR savings, biggest first", () => {
+    const rows = spendingByCategory([e("food", 1000), e("bus", 3000), e("food", 500), e("dps", 50000), e("fdr", 100000), tr(50000, 1850), i("salary", 9), e("adj", 99)], ctx);
     expect(rows).toEqual([
       { categoryId: "bus", spent: 3000 },
       { categoryId: "fees", spent: 1850 },
